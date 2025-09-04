@@ -1,0 +1,11 @@
+echo
+cd
+ls
+echo
+ls
+ls
+sudo
+ls
+ls
+echo
+exit

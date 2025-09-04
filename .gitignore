@@ -1,0 +1,29 @@
+
+# Image Files.
+img/
+
+
+# Output Files.
+ExcellenteamFile.txt
+myfile.txt
+
+
+# Project Build Folders.
+build/
+CMakeFiles/
+
+
+# IDE Files
+.vscode/
+.idea/
+
+
+# Compile Files.
+*.o
+*.out
+*.exe
+
+# macOS / Linux system files
+.DS_Store
+*.swp
+
