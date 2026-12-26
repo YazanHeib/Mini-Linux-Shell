@@ -1,76 +1,110 @@
 #ifndef MYSHELL_PIPEDCMDEXECUT_H
 #define MYSHELL_PIPEDCMDEXECUT_H
 
-#include <iostream>
-#include <string>
-#include <vector>
-#include <unistd.h>
-#include <sys/wait.h>
-#include <iostream>
-#include <array>
-#include <sstream>
-#include <cstring>
-# include "Command.h"
-#include "MyJobs.h"
 #include "CmdExecut.h"
+#include "Command.h"
+#include "MyJobs.h"
+#include <array>
+#include <cstring>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <vector>
 
 using namespace std;
 
+/**
+ * Runs commands in a pipeline with one child process per command.
+ */
+class PipedCmdExecut
+{
 
-class PipedCmdExecut {
-
-private:
-    // This Vector Will Contain All The Parts Of The Piped Command.
+  private:
+    /**
+     * Command tokens grouped by pipeline stage.
+     */
     vector<vector<string>> commands;
 
+    /**
+     * Tokens collected for the current stage.
+     */
     vector<string> currentCMD;
 
-
     /**
-     * This Method Will Get An Piped Command And Dived It Down Into Short Commands.
-     * For Example The Command : cat my_file.txt | grep "Error".
-     * Will Be Dived To cat my_file.txt, grep "Error"
+     * Splits a pipeline into commands and discards the result if a stage is
+     * empty.
+     * @param fullCommand Command tokens including pipe operators.
      */
     void breakPipedCommand(vector<string> &fullCommand);
 
-
     /**
-     * At This Method Will Create All The Pipe That Will Contain.
+     * Saves the current command and clears its tokens for the next stage.
+     * @return True if the command was saved, false if it was empty.
      */
-    void CreatePipes(vector<array<int, 2>> &pipes, int commandLen);
-
+    bool saveCurrentCommand();
 
     /**
-     * At This Method Will Close All The Pipes, That Opened To Handle The Command.
+     * Creates a pipe between each pair of adjacent commands.
+     * @param pipes Read and write descriptors for each pipe. Cleared on failure.
+     * @param commandLen Number of commands in the pipeline.
+     * @return True if all pipes were created.
+     */
+    bool CreatePipes(vector<array<int, 2>> &pipes, int commandLen);
+
+    /**
+     * Closes both ends of each pipe in the current process.
+     * @param pipes Pipe descriptors to close.
+     * @param length Number of commands in the pipeline.
      */
     void closePipes(const vector<array<int, 2>> &pipes, int length);
 
-
     /**
-     * At This Method Will Create The argv Array Of command, To Run It.
-     * @param commands The Full Command With Pipes.
-     * @param curr The Current Command Index We Have Reached.
-     * @return Argv That Contain Current Command And His Paramters.
+     * Builds the argument list for execvp().
+     * @param commands Command tokens grouped by pipeline stage.
+     * @param curr Index of the current command.
+     * @return A null-terminated vector of pointers into the selected command's
+     * strings.
      */
-    vector<char *> createArgv(const vector<vector<string>>& commands, int curr);
-
+    vector<char *> createArgv(const vector<vector<string>> &commands, int curr);
 
     /**
-     * At This Method Will Create A Process By 'Fork()' At The Pipline.
-     * And Redirect The Input/Output with 'dup2()' Function According To Our Location In The Command.
+     * Forks a child, connects its pipes, applies redirections, and runs the
+     * command.
+     * @param pipes Pipe descriptors for the pipeline.
+     * @param currCMD Index of the command to run.
+     * @param length Number of commands in the pipeline.
+     * @param jobs Job manager that tracks the child process.
+     * @return The child PID in the parent, or -1 if fork() fails.
      */
-    void createProcessAndRun(const vector<array<int, 2>> &pipes, int currCMD, int length, MyJobs &jobs);
-
-public:
+    pid_t createProcessAndRun(const vector<array<int, 2>> &pipes, int currCMD, int length,
+                              MyJobs &jobs);
 
     /**
-     * At This Method Will Handle And Run Piped Command By Create A Child Process With 'fork()'.
-     * @param command The User Command.
-     * @param jobs The Jobs We Run In The Terminal.
+     * Connects the child to adjacent pipes and closes the original pipe
+     * descriptors.
+     * @param pipes Pipe descriptors inherited by the child.
+     * @param curr Index of the current command.
+     * @param length Number of commands in the pipeline.
+     */
+    void setupChildPipes(const vector<array<int, 2>> &pipes, int curr, int length);
+
+    /**
+     * Waits for each child and records its result.
+     * @param childPids Process IDs of the pipeline children.
+     * @param jobs Job manager that stores the results.
+     */
+    void waitForProcesses(const vector<pid_t> &childPids, MyJobs &jobs);
+
+  public:
+    /**
+     * Runs a pipeline in the foreground or background. If fork() fails, sends
+     * SIGTERM to the children already started and waits for them.
+     * @param command Pipeline entered by the user.
+     * @param jobs Job manager that tracks each pipeline stage.
      */
     void executePipeCmd(Command &command, MyJobs &jobs);
-
 };
 
-
-#endif //MYSHELL_PIPEDCMDEXECUT_H
+#endif // MYSHELL_PIPEDCMDEXECUT_H

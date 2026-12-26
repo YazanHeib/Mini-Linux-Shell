@@ -1,179 +1,229 @@
 #include "PipedCmdExecut.h"
 
-
-// Dived The Command Into The Pipe Part Method.
 void PipedCmdExecut::breakPipedCommand(vector<std::string> &fullCommand)
 {
-    // Clear The Part Command Vector, And The Full Vector If The Contain Any Commands.
     commands.clear();
     currentCMD.clear();
 
-    for (const string& cmdPart : fullCommand)
+    for (const string &cmdPart : fullCommand)
     {
         if (cmdPart != "|")
         {
-            // If We Don't Get The Pipe Will Push The Command Into Vector.
             currentCMD.push_back(cmdPart);
         }
-        // Otherwise We Had Get An Pipe Symbol In The Command.
-        else
+        else if (!saveCurrentCommand())
         {
-            if (!currentCMD.empty())
-            {
-                // Push The Command Into The Vector That Will Coronation All The Command Parts.
-                commands.push_back(currentCMD);
-                currentCMD.clear();
-            }
-            // OtherWise We Had Get Into Situation That We Have An Pipe Without Command After.
-            else
-            {
-                // Print Error Message And Exit.
-                cout << "Error: Illegal Syntax, Please Try Again." << endl;
-                return;
-            }
-        }
-    }
-
-    // Add The Last Command To The Vector.
-    if (! currentCMD.empty())
-    {
-        commands.push_back(currentCMD);
-        currentCMD.clear();
-    }
-    // Otherwise We Don't Have Last Command, Will Print An Error Message And Exit.
-    else
-    {
-        cout << "Error: Illegal Syntax, Please Try Again." << endl;
-        return;
-    }
-}
-
-
-// The Method That Will Create The Pipes Of The Command.
-void PipedCmdExecut::CreatePipes(vector<array<int, 2>>& pipes, int commandLen)
-{
-    // Create Pipes To Connect Adjacent Commands In The Pipeline.
-    pipes.resize(commandLen - 1);
-
-    // For Each Two Command Will Create A Pipe.
-    for (int i = 0; i < commandLen - 1; i++)
-    {
-        // Create A Pipe And Save His Output And Input End To Pipe[i].
-        if (pipe(pipes[i].data()) == -1)
-        {
-            cout << "Error: Couldn't Create The Pipe, Please Try Again." << endl;
+            commands.clear();
             return;
         }
     }
+
+    // The last stage has no following pipe to trigger the usual check.
+    if (!saveCurrentCommand())
+    {
+        commands.clear();
+    }
 }
 
+bool PipedCmdExecut::saveCurrentCommand()
+{
+    if (currentCMD.empty())
+    {
+        cout << "Error: Illegal Syntax, Please Try Again." << endl;
+        return false;
+    }
 
-// At This Method Will Close Read And Write Pipes.
-void PipedCmdExecut::closePipes(const vector<array<int, 2>>& pipes, int length)
+    commands.push_back(currentCMD);
+    currentCMD.clear();
+    return true;
+}
+
+bool PipedCmdExecut::CreatePipes(vector<array<int, 2>> &pipes, int commandLen)
+{
+    pipes.resize(commandLen - 1);
+
+    for (int i = 0; i < commandLen - 1; i++)
+    {
+        if (pipe(pipes[i].data()) == -1)
+        {
+            cout << "Error: Couldn't Create The Pipe, Please Try Again." << endl;
+            // Only the pipes created before this failure have valid descriptors.
+            for (int j = 0; j < i; j++)
+            {
+                close(pipes[j][0]);
+                close(pipes[j][1]);
+            }
+
+            pipes.clear();
+            return false;
+        }
+    }
+    return true;
+}
+
+void PipedCmdExecut::closePipes(const vector<array<int, 2>> &pipes, int length)
 {
     for (int i = 0; i < length - 1; i++)
     {
-        // Close The Read End Of Pipe.
         close(pipes[i][0]);
 
-        // Close The Write End Of The Pipe.
         close(pipes[i][1]);
     }
 }
 
-
-// Bulid The Command Argv Method.
-vector<char*> PipedCmdExecut::createArgv(const vector<vector<std::string>>& commands, int currCMD)
+vector<char *> PipedCmdExecut::createArgv(const vector<vector<std::string>> &commands, int currCMD)
 {
-    vector<char*> argv;
+    vector<char *> argv;
 
-    // Create the argv For The Current Command Position.
-    for (const string& currPosCmd : commands[currCMD])
+    for (const string &currPosCmd : commands[currCMD])
     {
-        argv.push_back(const_cast<char*>(currPosCmd.c_str()));
+        argv.push_back(const_cast<char *>(currPosCmd.c_str()));
     }
 
-    // Push A 'nullptr' In Such To Execuate it.
     argv.push_back(nullptr);
     return argv;
 }
 
-
-// At This Method Will Create A Process For Specified Piped Command And Run It.
-void PipedCmdExecut::createProcessAndRun(const vector<array<int, 2>>& pipes, int curr, int length, MyJobs &jobs)
+pid_t PipedCmdExecut::createProcessAndRun(const vector<array<int, 2>> &pipes, int curr, int length,
+                                          MyJobs &jobs)
 {
-    // Create A Child Process With 'fork()' Function.
     pid_t process = fork();
 
-    // Create A New Jon With The Job pid And Add It To The Job Vector.
-    Job job(process, Command(commands[curr][0]));
-    jobs.AddNewJob(job);
+    if (process > 0)
+    {
+        Job newJob(process, Command(commands[curr][0]));
+        jobs.AddNewJob(newJob);
+    }
+    else if (process < 0)
+    {
+        cout << "Error: Couldn't Create The Process, Please Try Again." << endl;
+        return -1;
+    }
 
     if (process == 0)
     {
-        // If Is Not The First Command, Redirect The Input From Previous Pipe.
-        if (curr > 0)
+        // Connect the pipes first so file redirections can override them.
+        setupChildPipes(pipes, curr, length);
+
+        CmdExecut cmdExecut;
+        MyRedirection redirection;
+
+        vector<string> redirections = cmdExecut.CheckIfHadRedirct(commands[curr]);
+
+        if (!redirections.empty() && !redirection.readRedirect(redirections))
         {
-            dup2(pipes[curr - 1][0], STDIN_FILENO);
-        }
-        // Redirect Output If We Don't In The last Command.
-        if (curr < length - 1)
-        {
-            dup2(pipes[curr][1], STDOUT_FILENO);
+            _exit(EXIT_FAILURE);
         }
 
-        // Close All The Pipes.
-        closePipes(pipes, length);
+        vector<char *> argv = createArgv(commands, curr);
 
-        // Create The Argv Of The Current Command.
-        vector<char*> argv = createArgv(commands, curr);
-
-        // Execute The Command Using 'execvp' Function.
         execvp(argv[0], argv.data());
 
-
-        // If We Failed Will Print An Error Message And Exit.
-        cout << "Error: execv failed" << endl;
-        exit(-1);
+        perror("execvp failed");
+        _exit(126);
     }
+    return process;
 }
 
+void PipedCmdExecut::setupChildPipes(const vector<array<int, 2>> &pipes, int curr, int length)
+{
+    // Each stage reads from the previous pipe and writes to the next, where present.
+    if (curr > 0)
+    {
+        if (dup2(pipes[curr - 1][0], STDIN_FILENO) == -1)
+        {
+            cerr << "Error: Failed To Redirect Pipe Input." << endl;
+            closePipes(pipes, length);
+            _exit(EXIT_FAILURE);
+        }
+    }
+    if (curr < length - 1)
+    {
+        if (dup2(pipes[curr][1], STDOUT_FILENO) == -1)
+        {
+            cerr << "Error: Failed To Redirect Pipe Output." << endl;
+            closePipes(pipes, length);
+            _exit(EXIT_FAILURE);
+        }
+    }
 
-// Piped Command Execute Method.
+    // Close inherited pipe ends so only the intended readers and writers keep them open.
+    closePipes(pipes, length);
+}
+
 void PipedCmdExecut::executePipeCmd(Command &command, MyJobs &jobs)
 {
-    // Get The Command And Dived To Small Command That Pipe Command Is
     vector<string> cmd = command.getParameters();
     breakPipedCommand(cmd);
 
-    // Check If The Command Is Empty, Will Return.
     if (commands.empty())
     {
         return;
     }
 
-    // Create A Pipes Between The Sub-Commands.
     int commandLen = commands.size();
     vector<array<int, 2>> pipes;
-    CreatePipes(pipes, commandLen);
-
-
-    // For Each Sub-Command Create An Child Prosses And Set Up Redirection.
-    for (int i = 0; i < commandLen; ++i)
+    if (!CreatePipes(pipes, commandLen))
     {
-        createProcessAndRun(pipes, i, commandLen, jobs);
+        return;
     }
 
-    // Close All Pips That Open.
-    for (const auto& pipe : pipes)
+    vector<pid_t> childPids;
+    bool forkFailed = false;
+
+    // Start all stages before waiting so a full pipe cannot block the pipeline at startup.
+    for (int i = 0; i < commandLen; ++i)
+    {
+        pid_t pid = createProcessAndRun(pipes, i, commandLen, jobs);
+
+        if (pid < 0)
+        {
+            forkFailed = true;
+            break;
+        }
+        childPids.push_back(pid);
+    }
+
+    // Close the parent's copies so readers see EOF when the last writer closes its end.
+    for (const auto &pipe : pipes)
     {
         close(pipe[0]);
         close(pipe[1]);
     }
 
-    // Wait For All The Child Process To Finish.
-    for (int i = 0; i < commandLen; ++i)
+    if (forkFailed)
     {
-        wait(nullptr);
+        for (pid_t pid : childPids)
+        {
+            kill(pid, SIGTERM);
+        }
+    }
+    if (forkFailed || !command.getIsFinish())
+    {
+        waitForProcesses(childPids, jobs);
+    }
+}
+
+void PipedCmdExecut::waitForProcesses(const vector<pid_t> &childPids, MyJobs &jobs)
+{
+    // Wait by PID so a background job cannot be mistaken for a pipeline child.
+    for (pid_t pid : childPids)
+    {
+        int status;
+        pid_t result;
+
+        do
+        {
+            result = waitpid(pid, &status, 0);
+        } while (result == -1 && errno == EINTR);
+
+        if (result == pid)
+        {
+            jobs.setJobResult(pid, status);
+        }
+        else if (result == -1)
+        {
+            perror("waitpid failed");
+        }
     }
 }

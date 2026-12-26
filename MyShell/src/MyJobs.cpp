@@ -1,30 +1,63 @@
 #include "MyJobs.h"
 
-
-//C'tor That Will Init A New Map.
-MyJobs::MyJobs()  {
+MyJobs::MyJobs()
+{
 }
 
-
-// D'tor.
 MyJobs::~MyJobs() = default;
 
-
-// Add A New Job To The Job Map Method.
 void MyJobs::AddNewJob(const Job &command)
 {
-    terimanlJobs.insert(make_pair(command.getPid(), command));
+    // The system may reuse the PID of a finished job.
+    terimanlJobs.insert_or_assign(command.getPid(), command);
 }
 
-
-// Print To The Terminal Method.
-void MyJobs::printMyJobs()
+void MyJobs::setJobResult(pid_t pid, int status)
 {
-    cout << endl;
-    for (const auto& job : terimanlJobs)
+    auto it = terimanlJobs.find(pid);
+
+    if (it != terimanlJobs.end())
     {
-        cout << "Job: " << job.second.getCommand().getCommand() << ", Pid: " << job.first << ", Status: " << job.second.getFinshString() << endl;
+        it->second.setProcessResult(status);
     }
 }
 
+void MyJobs::updateJobs()
+{
+    for (auto &[pid, job] : terimanlJobs)
+    {
+        if (job.getFinishStatus())
+            continue;
 
+        int status = 0;
+        pid_t result;
+
+        do
+        {
+            result = waitpid(pid, &status, WNOHANG);
+        } while (result == -1 && errno == EINTR);
+
+        // With WNOHANG, a zero result leaves the job in progress.
+        if (result == pid)
+        {
+            job.setProcessResult(status);
+        }
+        else if (result == -1 && errno == ECHILD)
+        {
+            // There is no waitable child with this PID, so no status is available.
+            job.setFinishStatus(true);
+        }
+    }
+}
+
+void MyJobs::printMyJobs()
+{
+    updateJobs();
+    cout << endl;
+
+    for (auto &[pid, job] : terimanlJobs)
+    {
+        cout << "Job: " << job.getCommand().getCommand() << ", Pid: " << pid
+             << ", Status: " << job.getFinshString() << endl;
+    }
+}

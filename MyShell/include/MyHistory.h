@@ -1,63 +1,47 @@
 #ifndef MYSHELL_MYHISTORY_H
 #define MYSHELL_MYHISTORY_H
 
-
-#include <iostream>
-#include <vector>
+#include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <sstream>
+#include <vector>
 
 using namespace std;
 
-
 /**
- * Class To Manage The History Of The Commands.
+ * Manages the command history for the current shell session.
  */
-class MyHistory {
+class MyHistory
+{
 
-private:
+  private:
     vector<string> terminalHistory;
     const string fileName;
 
-
-public:
-
-
+  public:
     /**
-     * Default Constructor For MyHistory.
-     *
-     * Initializes The History System And Sets The Default Filename To 'history.txt' For Saving History.
+     * Sets the history file path to history.txt in the initial working directory.
      */
     MyHistory();
 
+    ~MyHistory();
 
     /**
-     * Desstructor
+     * Adds an entry to the session history.
+     * @param userCommand Command name supplied by the shell.
      */
-     ~MyHistory();
-
-
-    /**
-     * @brief Add A new User Command To The Command's Victor.
-     *
-     * @param userCommand The Users Commands.
-     */
-    void addCommand(const string& userCommand);
-
+    void addCommand(const string &userCommand);
 
     /**
-     * @brief Print The Command To The Standard Output.
+     * Prints the numbered command names in the order they were entered.
      */
     void printHistory();
 
-
     /**
-     * @brief Write All The Command To 'history.txt' File, And Save It.
+     * Appends the session history to history.txt.
      */
     void writeToFile();
-
-
 };
 
-
-#endif //MYSHELL_MYHISTORY_H
+#endif // MYSHELL_MYHISTORY_H

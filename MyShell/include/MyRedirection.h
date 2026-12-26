@@ -1,72 +1,72 @@
 #ifndef MYSHELL_MYREDIRECTION_H
 #define MYSHELL_MYREDIRECTION_H
 
-
+#include <fcntl.h>
+#include <fstream>
 #include <iostream>
 #include <string>
-#include <vector>
 #include <unistd.h>
-#include <fstream>
-#include <fcntl.h>
+#include <vector>
 
 using namespace std;
 
+/**
+ * Redirects standard input and output to files and restores the original
+ * streams.
+ */
+class MyRedirection
+{
 
-class MyRedirection {
-
-private:
-
+  private:
+    /**
+     * Saved streams and open files use -1 to indicate an unused descriptor.
+     */
     int originalStdin = -1, originalStdout = -1, inputFile = -1, outputFile = -1;
 
-
     /**
-     * At This Method Will Restore The Output Stream To The Standard Output Stream.
-     * Also Will Closing The Output File.
+     * Closes the input file if open and restores standard input.
      */
     void returnToStdin();
 
-
     /**
-     * At This Method Will Restore The Input Stream To The Standard Input Stream, After We Read The Input.
-     * Also Will Closing The Input File.
+     * Closes the output file if open and restores standard output.
      */
     void returnToStdout();
 
-
     /**
-     * At This Method Will Open The Input File, And Read The Input.
+     * Redirects standard input from a file.
+     * @param filename Path to the input file.
+     * @return True if input redirection succeeds.
      */
-    void openAndReadIn(const string& filename);
-
+    bool openAndReadIn(const string &filename);
 
     /**
-     * At This Method Will Open The Output File,
-     * And Print All The Command Output Into.
+     * Redirects standard output to a file, creating or truncating it.
+     * @param filename Path to the output file.
+     * @return True if output redirection succeeds.
      */
-    void openAndPrintOut(const string& filename);
-
+    bool openAndPrintOut(const string &filename);
 
     /**
-     * This Method Will Get An STD And Check If It's Open, And Will Close It.
+     * Closes a file descriptor unless it is invalid or protected.
+     * @param fd File descriptor to close.
+     * @param protectedFd File descriptor that must remain open.
      */
-     void closeStd(int std);
+    void closeStd(int fd, int protectedFd);
 
-
-public:
-
+  public:
     /**
-     * At This Method Will Read All The Argv of The User Command And Rescue The File Name From And Send It To The Suitable Method.
-     * @param args The Vector Of The The User Command.
+     * Applies redirections in order and attempts to restore the streams on
+     * failure.
+     * @param params Alternating redirection operators (`<` or `>`) and filenames.
+     * @return True if all redirections succeed.
      */
-    void readRedirect(const vector<string>& params);
-
+    bool readRedirect(const vector<string> &params);
 
     /**
-     * At This Method We Will Close All The Redirection, And Return To The Standrt Input/Output.
+     * Restores the original standard streams and closes the saved descriptors.
      */
     void closeRedirection();
-
 };
 
-
-#endif //MYSHELL_MYREDIRECTION_H
+#endif // MYSHELL_MYREDIRECTION_H

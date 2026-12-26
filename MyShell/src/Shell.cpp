@@ -1,13 +1,11 @@
 #include "Shell.h"
 
-
-// C'tor.
-Shell::Shell() :  history(new MyHistory()), cmdExecut(new CmdExecut()), jobs(new MyJobs()), pipedCmdExecut(new PipedCmdExecut())
+Shell::Shell()
+    : history(new MyHistory()), jobs(new MyJobs()), cmdExecut(new CmdExecut()),
+      pipedCmdExecut(new PipedCmdExecut())
 {
 }
 
-
-// D'tor.
 Shell::~Shell()
 {
     delete history;
@@ -16,16 +14,17 @@ Shell::~Shell()
     delete pipedCmdExecut;
 }
 
-
-// Return The Location.
-char * Shell::getLocation()
+string Shell::getLocation()
 {
     char cwd[PATH_MAX];
-    return getcwd(cwd, sizeof(cwd));
+
+    if (getcwd(cwd, sizeof(cwd)) == nullptr)
+    {
+        return "Unknown";
+    }
+    return string(cwd);
 }
 
-
-//Print The Start Message Function.
 void Shell::printHelloMessage()
 {
     cout << R"(
@@ -38,8 +37,6 @@ Type Your Command Below. To Exit, Type 'exit'.
 )" << std::endl;
 }
 
-
-// Run The Terminal Method.
 void Shell::printExitMessage()
 {
     cout << R"(
@@ -49,62 +46,55 @@ void Shell::printExitMessage()
 )" << std::endl;
 }
 
-
-// Run The Sell Method.
 void Shell::run()
 {
-    // Print The Start Message.
     printHelloMessage();
 
     cout << "\nTerminal@Excellenteam-" << getLocation() << " $ ";
 
     while (getline(cin, input))
     {
+        // Check for finished children after each input line, including empty lines.
+        jobs->updateJobs();
 
         Command command(input);
         string cmd = command.getCommand();
 
-        // Add The Command To The History.
         history->addCommand(cmd);
 
         if (!input.empty())
         {
-            // Check The Input If The Input Is Not Empty, And Start With The BuiltIn Methods.
             if (cmd == "exit")
             {
                 break;
             }
 
-            // Check If The User Want The History.
             else if (cmd == "myhistory")
             {
                 history->printHistory();
             }
 
-            // Check If The User Want The Jobs.
             else if (cmd == "myjobs")
             {
                 jobs->printMyJobs();
             }
 
-            // If The Command Is 'cd'.
             else if (cmd == "cd")
             {
-                // Check The Parameters And Run The Command.
-                if (command.getParameters().size() > 1)
-                    chdir(command.getParameters()[1].c_str());
+                // Run cd in the shell so the new directory applies to later commands.
+                vector<string> params = command.getParameters();
+                if (params.size() > 1 && chdir(params[1].c_str()) == -1)
+                {
+                    perror("cd failed");
+                }
             }
-
-            // If Command Is Not BuiltIn.
             else
             {
-                // Find If We Have A Pipe In The Command, Will Handle It In The 'PipedCmdExecut' Class.
                 vector<string> fullCommand = command.getParameters();
                 if (find(fullCommand.begin(), fullCommand.end(), "|") != fullCommand.end())
                 {
                     pipedCmdExecut->executePipeCmd(command, *jobs);
                 }
-                // Other Is Normal Command And Will Handle It Like Normal Command (In Part 1).
                 else
                 {
                     cmdExecut->execute(command, *jobs);
@@ -115,7 +105,6 @@ void Shell::run()
         cout << "\nTerminal@Excellenteam-" << getLocation() << " $ ";
     }
 
-    // Print All The History To File, And Close The Program.
     history->writeToFile();
     printExitMessage();
 }

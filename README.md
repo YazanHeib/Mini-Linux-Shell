@@ -2,123 +2,138 @@
 
 ## Project Description
 
-This project is a realization in C++ of a simple shell simulating the behavior of a Linux terminal.  
-This system allows running system commands, working with chain commands (&), working with input and output redirection (`<`, `>`), working with pipelines (`|`), and running processes in the background, as well as managing the user command history and jobs.  
-The realization is based on Linux system calls (`fork`, `execv`, `waitpid`, `dup2`, `pipe`).  
+This project is a simple Linux shell implemented in C++17 that allows users to run Linux commands.
+
+The shell allows users to run system commands, use input and output redirection (`<`, `>`), work with pipelines (`|`), run processes in the background (`&`), and manage command history and jobs.
+
+The implementation uses Linux system calls such as `fork`, `execv`, `waitpid`, `dup2`, and `pipe`.
+
 The project is built using object-oriented programming (OOP), with a clear separation of responsibilities.
 
 
+## Key Features 
 
-## File Structure
+- **Command Execution** – Run Linux commands and programs.
+- **Built-in Commands** – Support `cd`, `exit`, `myhistory`, and `myjobs`.
+- **Pipelines** – Connect multiple commands using `|`.
+- **Input and Output Redirection** – Redirect input and output using `<` and `>`.
+- **Background Execution** – Run processes in the background using `&`.
+- **Job Management** – Track processes and display their status.
+- **Command History** – Save and display previously used command names.
 
-### main.cpp
-The program entry point, creates a Shell object and runs it.
 
-### Shell.h / Shell.cpp
+## Technologies Used
 
-- Manages the main loop of the program.
-- Prints the opening and closing messages.
-- Reads a command from user input and deciphers it.
-- Supports built-in commands, such as:
-  - exit: finish and exit the shell
-  - myhistory: print all command history
-  - cd: change directory
-  - myjobs: print the jobs list
+- **C++17** – Main programming language.
+- **Linux** – Environment for running the shell.
+- **POSIX System Calls** – Manage processes, pipes, and file descriptors.
+- **CMake** – Configure and build the project.
+- **Bash** – Run automated integration tests.
 
-### Command.h / Command.cpp
 
-- Analyzes the user command.
-- Separates the command and the parameters.
-- Identifies if there is an `&` at the end of the line for running the command in the background.
+## Project Structure
 
-### CmdExecut.h / CmdExecut.cpp 
+The project is divided into several classes, each with its own responsibility.
 
-- Responsible for running regular commands (without a pipe).
-- Checks if the command exists in a full path or in `PATH`.
-- Creates a new process (`fork`) and runs the command using `execv`.
-- Manages I/O redirection using `MyRedirection`.
-- Saves the new job in the jobs data structure.
-
-### PipedCmdExecut.h / PipedCmdExecut.cpp 
-
-- Responsible for running commands that contain a pipe.
-- Breaks down the command into subcommands.
-- Creates a pipe between processes, runs each process separately, and connects them.
-- Waits for all processes in the pipeline to finish.
-
-### Job.h / Job.cpp 
-
-- Represents a single job in the system.
-- Contains the PID of the process, the command, and the status (running / finished).
-
-### MyJobs.h / MyJobs.cpp
-
-- Manages all active jobs in the system.
-- Stores each job in a map with the PID as the key.
-- Can print the list of all jobs.
-
-### MyHistory.h / MyHistory.cpp 
-
-- Stores the history of all commands given by the user.
-- Can print them to the shell.
-- When the shell program finishes, saves them to a file `history.txt`.
-
-### MyRedirection.h / MyRedirection.cpp 
-
-- Responsible for input (`<`) and output (`>`) redirection.
-- Uses the (`dup2`) function to redirect output/input to files instead of stdin/stdout.
-- Restores the input/output streams to the original state after the command finishes.
+| File | Description |
+|---|---|
+| `main.cpp` | Creates the `Shell` object and starts the program. |
+| `Shell.h / Shell.cpp` | Manages the main loop, reads user input, and handles built-in commands (`cd`, `exit`, `myhistory`, `myjobs`). |
+| `Command.h / Command.cpp` | Separates commands and arguments, and checks for background execution (`&`). |
+| `CmdExecut.h / CmdExecut.cpp` | Runs regular commands using `fork` and `execv`, searches in `PATH`, and adds jobs to the list. |
+| `PipedCmdExecut.h / PipedCmdExecut.cpp` | Splits pipeline commands, connects processes using pipes, and waits for foreground processes. |
+| `MyRedirection.h / MyRedirection.cpp` | Handles input (`<`) and output (`>`) redirection using `dup2`. |
+| `Job.h / Job.cpp` | Stores a process PID, command, and execution status. |
+| `MyJobs.h / MyJobs.cpp` | Manages jobs using a map and displays their status. |
+| `MyHistory.h / MyHistory.cpp` | Stores command history, displays it, and saves it to `history.txt`. |
 
 
 
-## Build & Run Instructions
+## Build & Run
 
 1. Create and move into the build directory:
+
    ```bash
-   mkdir build
+   mkdir -p build
+   ```
+
+   ```bash
    cd build
+   ```
 
 2. Generate the build files using CMake:
+
    ```bash
    cmake ..
+   ```
 
 3. Compile the project:
+
    ```bash
-   make
+   cmake --build .
+   ```
 
 4. Run the program:
+
    ```bash
-   ./<script-name>
+   ./MyShellApp
+   ```
 
 
 
-Examples of use:
+## Usage Examples
 
-- Standard command:
-   1. echo "Hello World"
-   2. cd myfiles
+**Basic Commands**
+```bash
+pwd
+echo Hello World
+cd ..
+```
 
-- Command with pipes:
-   1. ls -l | grep cpp
+**Pipelines**
+```bash
+ls -l | grep cpp
+echo Hello | wc -c
+```
 
-- input & output redirect 
-   1. cat < file.txt
-   2. echo hello > hello
+**Input and Output Redirection**
+```bash
+cat < file.txt
+echo Hello > output.txt
+```
 
-- Running in the background:
-   1. sleep 10 &
+**Background Execution**
+```bash
+sleep 10 &
+```
 
-- print the commands history:
-   1. myhistory
+**Command History**
+```bash
+myhistory
+```
 
-- print the shell jobs:
-   1. myjobs
+**Job Management**
+```bash
+myjobs
+```
 
+
+## Testing
+
+The project includes 20 automated integration tests written in Bash.
+
+The tests cover basic commands, built-in commands, pipelines, input and output redirection, background execution, command history, and error handling.
+
+After building the project, run the following command from the project root directory:
+
+```bash
+./tests/test_shell.sh
+```
+
+All 20 integration tests passed in the tested environment.
 
 
 ## Credits
 
 Developed by: **Yazan Heib**  
-As part of the **Excellent program** at Tel-Hai Academic College
-
-
+As part of the **Excellenteam program** at Tel-Hai Academic College

@@ -1,141 +1,179 @@
 #include "MyRedirection.h"
 
-
-// Open The File, And Refer The Program Output.
-void MyRedirection::readRedirect(const vector<string>& params)
+bool MyRedirection::readRedirect(const vector<string> &params)
 {
-    // Reading The Redirection Vector.
-    for (int i = 0; i + 1 < params.size(); i += 2) {
+    if (params.size() % 2 != 0)
+    {
+        cerr << "Error: Missing File Name, Please Try Again." << endl;
+        closeRedirection();
+        return false;
+    }
 
-        // Read The Redirect Operator And The FileName.
+    // A later output redirection can replace an earlier one after the first file has been
+    // truncated.
+    for (size_t i = 0; i < params.size(); i += 2)
+    {
+
         const string redOperator = params[i];
         const string fileName = params[i + 1];
+        bool success = false;
 
-        // Check If We Will Print Into A File, And Send The File Name 'openAndPrintOut' Function.
+        if (fileName.empty() || fileName == "<" || fileName == ">")
+        {
+            cerr << "Error: Missing File Name, Please Try Again." << endl;
+            closeRedirection();
+            return false;
+        }
+
         if (redOperator == ">")
         {
-            openAndPrintOut(fileName);
+            success = openAndPrintOut(fileName);
         }
-        // Check If We Will Read From File, And Send The File Name 'openAndReadIn' Function.
         else if (redOperator == "<")
         {
-            openAndReadIn(fileName);
+            success = openAndReadIn(fileName);
+        }
+        else
+        {
+            cerr << "Error: Invalid Redirection Operator." << endl;
+        }
+
+        if (!success)
+        {
+            closeRedirection();
+            return false;
         }
     }
+    return true;
 }
 
-
-// Open The File, And Refer The Program Input.
-void MyRedirection::openAndReadIn(const string& filename)
+bool MyRedirection::openAndReadIn(const string &filename)
 {
+    // Save stdin only once so repeated redirections can restore the original input.
+    if (originalStdin == -1)
+    {
+        originalStdin = dup(STDIN_FILENO);
+        if (originalStdin == -1)
+        {
+            cerr << "Error: Failed To Save The Input With dup." << endl;
+            return false;
+        }
+
+        // Keep the backup for cleanup, but close it automatically on a successful exec.
+        if (fcntl(originalStdin, F_SETFD, FD_CLOEXEC) == -1)
+        {
+            cerr << "Error: Failed To Set Close On Exec." << endl;
+            return false;
+        }
+    }
+
     inputFile = open(filename.c_str(), O_RDONLY);
 
-    // Check If The Not Open, And Print Relevant Message.
     if (inputFile < 0)
     {
-        cout << "Error: Couldn't Open" << filename << " File, Please Try Again." << endl;
-        return;
+        cerr << "Error: Couldn't Open " << filename << " File, Please Try Again." << endl;
+        return false;
     }
 
-    closeStd(originalStdin);
-
-    // Save The Original Buffer Of 'cin', And Refer The Program Input To The File To Read The Input.
-    originalStdin = dup(STDIN_FILENO);
-
-    //Check if The 'dup2' Failes.
     if (dup2(inputFile, STDIN_FILENO) == -1)
     {
-        cout << "Error: Failed To Redirect The Input With dup2." << endl;
-        close(inputFile);
-        return;
+        cerr << "Error: Failed To Redirect The Input With dup2." << endl;
+        return false;
     }
+
+    closeStd(inputFile, STDIN_FILENO);
+    inputFile = -1;
+    return true;
 }
 
-
-// Open The Output File And Refer The Program Output.
-void MyRedirection::openAndPrintOut(const string& filename)
+bool MyRedirection::openAndPrintOut(const string &filename)
 {
+
+    // Keep the original stdout even if the command redirects output more than once.
+    if (originalStdout == -1)
+    {
+        originalStdout = dup(STDOUT_FILENO);
+        if (originalStdout == -1)
+        {
+            cerr << "Error: Failed To Save The Output With dup." << endl;
+            return false;
+        }
+
+        if (fcntl(originalStdout, F_SETFD, FD_CLOEXEC) == -1)
+        {
+            cerr << "Error: Failed To Set Close On Exec." << endl;
+            return false;
+        }
+    }
 
     outputFile = open(filename.c_str(), O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
 
-    // Check If The Not Open, And Print Relevant Message.
     if (outputFile < 0)
     {
-        cout << "Error: Couldn't Open" << filename << " File, Please Try Again." << endl;
-        return;
+        cerr << "Error: Couldn't Open " << filename << " File, Please Try Again." << endl;
+        return false;
     }
 
-    closeStd(originalStdout);
-
-    // Save The Original Buffer Of 'cout', And Refer The Program Output To The File To Read The Output.
-    originalStdout = dup(STDOUT_FILENO);
-
-    // Check if dup2 Fails.
     if (dup2(outputFile, STDOUT_FILENO) == -1)
     {
-        cout << "Error: Failed To Redirect The Output With dup2." << endl;
-        close(outputFile);
-        return;
+        cerr << "Error: Failed To Redirect The Output With dup2." << endl;
+        return false;
     }
+
+    // After dup2(), stdout still refers to the file when this descriptor is closed.
+    closeStd(outputFile, STDOUT_FILENO);
+    outputFile = -1;
+    return true;
 }
 
-
-// Close The Input File, And Return The Input Stream To 'cin'
 void MyRedirection::returnToStdin()
 {
-    // Check If The Input File Descriptor Is Valid.
     if (inputFile != -1)
     {
-        // Close The Input File.
         close(inputFile);
         inputFile = -1;
     }
 
-    // Return To The Original Stdin And Close The Saved One.
     if (originalStdin != -1)
     {
-        dup2(originalStdin, STDIN_FILENO);
-
+        if (dup2(originalStdin, STDIN_FILENO) == -1)
+        {
+            cerr << "Error: Failed To Restore The Input With dup2." << endl;
+        }
         close(originalStdin);
         originalStdin = -1;
     }
 }
 
-
-// Close The Output File, And Return The Input Stream To 'cout'.
 void MyRedirection::returnToStdout()
 {
-    // Check If The Input File Descriptor Is Valid.
     if (outputFile != -1)
     {
-        // Close The Output File.
         close(outputFile);
         outputFile = -1;
     }
 
-    // Return To The Original Stdout And Close The Saved One.
     if (originalStdout != -1)
     {
-        dup2(originalStdout, STDOUT_FILENO);
-
+        if (dup2(originalStdout, STDOUT_FILENO) == -1)
+        {
+            cerr << "Error: Failed To Restore The Output With dup2." << endl;
+        }
         close(originalStdout);
         originalStdout = -1;
     }
 }
 
-
-// This Method Will Close The Redirection By 'returnToStdout' And 'returnToStdout' Method.
-void MyRedirection::closeRedirection() {
+void MyRedirection::closeRedirection()
+{
     returnToStdin();
     returnToStdout();
 }
 
-
-
-void MyRedirection::closeStd(int std)
+void MyRedirection::closeStd(int fd, int protectedFd)
 {
-    if (std != -1)
+    if (fd != -1 && fd != protectedFd)
     {
-        close(std);
+        close(fd);
     }
 }

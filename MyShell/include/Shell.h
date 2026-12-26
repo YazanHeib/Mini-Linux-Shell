@@ -1,75 +1,64 @@
 #ifndef MYSHELL_SHELL_H
 #define MYSHELL_SHELL_H
 
-
-#include <unistd.h>
-#include <sys/wait.h>
-#include <filesystem>
-#include <sstream>
-#include <algorithm>
-#include <climits>
-#include <unistd.h>
-#include <iostream>
+#include "CmdExecut.h"
 #include "MyHistory.h"
 #include "MyJobs.h"
-#include "CmdExecut.h"
 #include "PipedCmdExecut.h"
+#include <algorithm>
+#include <climits>
+#include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <sys/wait.h>
+#include <unistd.h>
 
 using namespace std;
 
-
 /**
- * In This Class, We Will Implement The Terminal And Manage All User Input.
+ * Manages user input, command execution, jobs, and command history.
  */
-class Shell {
+class Shell
+{
 
-private:
-
+  private:
     MyHistory *history;
     MyJobs *jobs;
     CmdExecut *cmdExecut;
-    PipedCmdExecut* pipedCmdExecut;
+    PipedCmdExecut *pipedCmdExecut;
     string input;
 
-
     /**
-     * Print The Welcome Message When The Program Run.
+     * Prints the shell welcome message.
      */
     void printHelloMessage();
 
-
     /**
-     * Print The Exit Message When The User Exit Terminal
+     * Prints the shell exit message.
      */
     void printExitMessage();
 
-
     /**
-     * At This Method Will Return The Current Location In File Hierarchy.
+     * @return The current working directory, or "Unknown" if getcwd() fails.
      */
-     char* getLocation();
+    string getLocation();
 
-public:
-
-
+  public:
     /**
-     * Default Constructor.
+     * Constructs a new shell instance.
      */
     Shell();
 
-
     /**
-     * Default Destructor.
+     * Destroys the shell instance and cleans up resources.
      */
     ~Shell();
 
-
     /**
-     * Run The Terminal And Manaege The User Input.
+     * Reads and runs commands until exit or end of input, then saves the session
+     * history.
      */
     void run();
-
 };
 
-
-#endif //MYSHELL_SHELL_H
+#endif // MYSHELL_SHELL_H

@@ -1,91 +1,109 @@
 #ifndef MYSHELL_CMDEXECUT_H
 #define MYSHELL_CMDEXECUT_H
 
-
-#include <iostream>
-#include <unistd.h>
-#include <sys/wait.h>
-#include <filesystem>
-#include <sstream>
-#include <cstdlib>
-#include <iostream>
 #include "Command.h"
 #include "MyJobs.h"
 #include "MyRedirection.h"
+#include <cerrno>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <sys/wait.h>
+#include <unistd.h>
 
 using namespace std;
 
-
 /**
- * This Class Handles The Execution Of Shell Commands That Entered By The User.
+ * Executes external commands outside a pipeline.
  */
-class CmdExecut {
+class CmdExecut
+{
 
-private:
-
-
+  private:
     /**
-     * Find The Full Path Of Command File,
-     * For Example '/bin/ls' Will Return The File Of Ls Command
-     * @param command
-     * @return String That Will Contain Full Path.
+     * Resolves an explicit path or searches PATH.
+     * @param command Command name or path.
+     * @return The executable path, or an empty string if no match is found.
      */
-    string findExecutPath(const string& command);
-
+    string findExecutPath(const string &command);
 
     /**
-     * At This Method Will Build The Argv Of The Command,
-     * For Example 'echo C++' Will Return ["echo","C++"].
-     * @param path Command Path.
-     * @param param Command And Parameters.
-     * @return The Argv Of All The Command And His Parameters.
+     * Builds the argument list for execv().
+     * @param param Command name and arguments. Keep the strings alive while using
+     * argv.
+     * @return A null-terminated vector of pointers into param.
      */
-    vector<char *> bulidArgv(const vector<string> param);
-
+    vector<char *> bulidArgv(const vector<string> &param);
 
     /**
-     * Check If The Command Contain A Full Path.
-     * @param command User Command.
-     * @return True If The Command Is A Full Path, OtherWise False.
+     * Checks whether the command specifies a path.
+     * @param command Command name or path.
+     * @return True if the command contains a slash.
      */
-    bool CheckIfFullPath(const string& command);
-
+    bool CheckIfFullPath(const string &command);
 
     /**
-     * Check If We Can Run The Command File.
-     * @param path
-     * @return True If We Can Run The Command File, Otherwise False.
+     * Checks execute permission with access().
+     * @param path Path to check.
+     * @return True if the X_OK check succeeds.
      */
-    bool CheckIfIsExecut(const string& path);
-
+    bool CheckIfIsExecut(const string &path);
 
     /**
-     * Searches For The Executable File Of The Given Command In The System's PATH.
-     * @param command
-     * @return String That Contain The Full Path, Otherwise Empty String.
+     * Searches PATH in order for the command.
+     * @param command Command name to find.
+     * @return The first path that passes the execute check, or an empty string.
      */
-    string searchInPath(const string& command);
-
+    string searchInPath(const string &command);
 
     /**
-     *  At This Method Will Get The Command Vector And Will Check If This Command Contain An Redirect.
-     * @param paramters The Command Vector Parameters.
-     * @return Vector That Contain The File Name And Redirect Operator.
+     * Waits for a foreground process and records its result.
+     * @param process PID of the child process.
+     * @param jobs Job manager that stores the result.
      */
-    vector<string> CheckIfHadRedirct(vector<string>& parameters);
-
-
-public:
+    void waitForProcess(pid_t process, MyJobs &jobs);
 
     /**
-     * At This Method Will Run The Command By Create A Child Process With 'fork()' Function,
-     * And Run The Command In The Child Process.
-     * @param command The User Command.
-     * @param jobs The Jobs We Run In The Terminal.
+     * Redirects the background child's standard input to /dev/null before
+     * applying explicit redirections.
+     */
+    void setupBackgroundInput();
+
+    /**
+     * Runs the command in the child process.
+     * @param command Command with the background flag.
+     * @param path Resolved executable path.
+     * @param argv Null-terminated argument list for execv().
+     * @param redirections Redirection operators and filenames in command order.
+     */
+    void runChildProcess(const Command &command, const string &path, const vector<char *> &argv,
+                         const vector<string> &redirections);
+
+    /**
+     * Registers the child and handles foreground or background execution.
+     * @param process PID of the child process.
+     * @param command Command associated with the job.
+     * @param jobs Job manager that tracks the child process.
+     */
+    void handleParentProcess(pid_t process, const Command &command, MyJobs &jobs);
+
+  public:
+    /**
+     * Runs a command in a child process and waits only for foreground commands.
+     * @param command Command to run, including any redirections.
+     * @param jobs Job manager that tracks the child process.
      */
     void execute(Command &command, MyJobs &jobs);
 
+    /**
+     * Extracts input and output redirections in command order.
+     * @param parameters Command tokens from which complete redirection pairs are
+     * removed.
+     * @return Operators and filenames, including any trailing operator without a
+     * filename.
+     */
+    vector<string> CheckIfHadRedirct(vector<string> &parameters);
 };
 
-
-#endif //MYSHELL_CMDEXECUT_H
+#endif // MYSHELL_CMDEXECUT_H

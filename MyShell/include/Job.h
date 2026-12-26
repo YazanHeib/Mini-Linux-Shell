@@ -1,81 +1,83 @@
 #ifndef MYSHELL_JOB_H
 #define MYSHELL_JOB_H
 
-
-#include <iostream>
 #include "Command.h"
+#include <iostream>
+#include <sys/wait.h>
 
 using namespace std;
 
-
 /**
- * This Class Will Describe A Job In The Terminal.
+ * Tracks a child process, its command, and its termination status.
  */
-class Job {
+class Job
+{
 
-private:
+  private:
     pid_t job_pid;
     Command command;
     bool finishStatus;
+    int exitCode;
+    int termSignal;
 
-
-public:
-
-
+  public:
     /**
-     * Default Constructor For MyHistory.
-     * @param pid
-     * @param command
-     * Initializes The 'pid' And The 'user Command'.
+     * Creates a job with no recorded result.
+     * @param pid Process ID of the child.
+     * @param command Command associated with the process.
      */
     Job(pid_t pid, const Command &command);
 
-
-    /**
-     * Destructor.
-     */
     ~Job();
 
-
     /**
-    * Getter Of  Field 'pid_t'
-    * @return pid_t, Return The Command Pid.
-    */
+     * @return The process ID of the job.
+     */
     pid_t getPid() const;
 
-
     /**
-     * Setter Of The Field 'pid_t'.
-     * @param pid.
+     * Sets the process ID.
+     * @param pid New process ID.
      */
     void setPid(pid_t pid);
 
-
     /**
-     * Getter Of  Field 'command'.
-     * @return const Command&, Return The User Command.
+     * @return A reference to the command stored in this job.
      */
     const Command &getCommand() const;
 
-
     /**
-     * Getter Of The Field 'status'.
+     * @return True if the job is marked as finished.
      */
     bool getFinishStatus() const;
 
-
     /**
-     * Setter OF The Field 'status'.
+     * Updates the completion flag without changing the recorded result.
+     * @param status True if the job has finished.
      */
     void setFinishStatus(bool status);
 
-
     /**
-     * This Method Will Return 'Done' Or 'In Progress' By The Status.
+     * @return The job status, including the exit code or termination signal when
+     * available.
      */
     string getFinshString() const;
 
+    /**
+     * Records the exit code or termination signal of a finished process.
+     * @param status Raw process status returned through waitpid().
+     */
+    void setProcessResult(int status);
+
+    /**
+     * @return The exit code, or -1 if no normal exit was recorded.
+     */
+    int getExitCode() const;
+
+    /**
+     * @return The termination signal number, or -1 if none was recorded.
+     */
+    int getTermSignal() const;
 };
 
-
-#endif //MYSHELL_JOB_H
+#endif // MYSHELL_JOB_H

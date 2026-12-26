@@ -1,29 +1,32 @@
-
 # Image Files.
 img/
 
-
 # Output Files.
-ExcellenteamFile.txt
-myfile.txt
-
+*.txt
+!history.txt
+!Excellenteam_Cowsay.txt
+!CMakeLists.txt
 
 # Project Build Folders.
 build/
+build-sanitize/
 CMakeFiles/
-
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
 
 # IDE Files
 .vscode/
 .idea/
 
-
 # Compile Files.
 *.o
 *.out
 *.exe
+*.a
+*.so
 
 # macOS / Linux system files
 .DS_Store
 *.swp
-
